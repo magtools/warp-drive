@@ -15,8 +15,11 @@ function rabbit_help_usage()
 
     warp_message_info "Available commands:"
 
-    warp_message_info   " info               $(warp_message 'display info available')"
-    warp_message_info   " ssh                $(warp_message 'connect to rabbitmq by ssh')"
+    warp_message_info   " add, enable        $(warp_message 'persistently add a new RabbitMQ service')"
+    warp_message_info   " info               $(warp_message 'display RabbitMQ configuration')"
+    warp_message_info   " health             $(warp_message 'run the RabbitMQ ping healthcheck')"
+    warp_message_info   " diagnostics        $(warp_message 'run basic RabbitMQ diagnostics')"
+    warp_message_info   " ssh                $(warp_message 'open a shell in the RabbitMQ container')"
 
 
     warp_message ""
@@ -28,7 +31,9 @@ function rabbit_help_usage()
 
     warp_message_info "Example:"
     warp_message " warp rabbit --help"
-    warp_message " warp rabbit ssh --help"
+    warp_message " warp rabbit add"
+    warp_message " warp rabbit health"
+    warp_message " warp rabbit diagnostics"
     warp_message ""    
 
 }
