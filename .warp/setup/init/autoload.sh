@@ -66,7 +66,7 @@ esac
     then    
         warp_message "* Configuring the Rabbit Service $(warp_message_ok [ok])"
 
-        rabbit_binded_port="8080"
+        rabbit_binded_port="8081"
     fi
 
     MAIL_BINDED_PORT_CURRENT=$(warp_env_read_mail_binded_port)

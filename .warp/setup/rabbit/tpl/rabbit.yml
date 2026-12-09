@@ -1,16 +1,22 @@
 
   rabbitmq:
-    image: summasolutions/rabbitmq:${RABBIT_VERSION}
+    image: rabbitmq:${RABBIT_VERSION}
     env_file: .env
-    hostname: "rabbit"
-    ports: 
-      - "${RABBIT_BINDED_PORT}:15672"
-      - "5672"
+    hostname: rabbitmq
+    ports:
+      - "127.0.0.1:${RABBIT_BINDED_PORT}:15672"
     environment:
       RABBITMQ_DEFAULT_USER: "${RABBITMQ_DEFAULT_USER}"
       RABBITMQ_DEFAULT_PASS: "${RABBITMQ_DEFAULT_PASS}"
+      RABBITMQ_DEFAULT_VHOST: "${RABBITMQ_DEFAULT_VHOST}"
     volumes:
       - "./.warp/docker/volumes/rabbitmq:/var/lib/rabbitmq"
-#     - "./.warp/docker/config/rabbitmq:/etc/rabbitmq/"          
+      - "./.warp/docker/config/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro"
     networks:
     - back
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s

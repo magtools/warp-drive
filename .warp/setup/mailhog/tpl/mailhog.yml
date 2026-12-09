@@ -6,8 +6,9 @@
     environment:
       MP_UI_AUTH_FILE: /mail-config/ui-auth.txt
       MP_DATABASE: /mail-data/mailpit.db
-      MP_MAX_MESSAGES: ${MAIL_MAX_MESSAGES}
+      MP_MAX_MESSAGES: 100
       MP_DISABLE_VERSION_CHECK: 1
+      MP_WEBROOT: /mailpit
     volumes:
       - ./.warp/docker/config/mail:/mail-config:ro
       - ./.warp/docker/volumes/mail:/mail-data

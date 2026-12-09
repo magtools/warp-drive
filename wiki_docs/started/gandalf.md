@@ -15,7 +15,7 @@ warp init --mode-gandalf \
     --postgres=9.6.15  \
     --elasticsearch=5.6.8  \
     --redis=3.2.10-alpine  \
-    --rabbit=3.7-management  \
+    --rabbit=4.3.8-management  \
     --mailhog  \
     --varnish=5.2.1
 ```
@@ -34,6 +34,6 @@ warp init --mode-gandalf \
 | **--postgres**   | 9.6.15 |
 | **--elasticsearch**   | 6.4.2, 5.6.8, 2.4.6, 2.4.4, 1.7.6 |
 | **--redis**   | 3.2.10-alpine, 4.0, 5.0 |
-| **--rabbit**   | 3.7-management |
+| **--rabbit**   | 4.3.8-management |
 | **--mailhog**   | empty |
 | **--varnish**   | 4.0.5, 5.2.1 |

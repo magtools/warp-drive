@@ -16,22 +16,8 @@ done
 if [ "$respuesta_rabbit" = "Y" ] || [ "$respuesta_rabbit" = "y" ]
 then
 
-    warp_message_info2 "You can check the Rabbit versions available here: $(warp_message_info '[ https://hub.docker.com/r/summasolutions/rabbitmq/tags ]')"
-  
-    while : ; do
-
-        resp_version_rabbit=$( warp_question_ask_default "What version of Rabbit do you want to use? $(warp_message_info [3.7-management]) " "3.7-management" )
-        warp_message_info2 "Selected Rabbit version: $resp_version_rabbit, in the internal port 5672 $(warp_message_bold 'rabbitmq:5672')"
-    
-        case $resp_version_rabbit in
-        '3.7-management'|'3.8.23'|'3.9.13')
-            break
-        ;;
-        *)
-            warp_message_info2 "Selected: $resp_version_rabbit, the available versions is 3.7-management, 3.8.23, 3.9.13"
-        ;;
-        esac        
-    done
+    resp_version_rabbit="4.3.8-management"
+    warp_message_info2 "RabbitMQ version: $resp_version_rabbit, internal endpoint: $(warp_message_bold 'rabbitmq:5672')"
 
     while : ; do
         rabbit_binded_port=$( warp_question_ask_default "Mapping container port 15672 to your machine port (host): $(warp_message_info [8081]) " "8081" )
@@ -44,23 +30,19 @@ then
         fi;
     done
 
-    rabbit_default_user=$( warp_question_ask_default "Choose the default user: $(warp_message_info [guest]) " "guest" )
+    rabbit_default_user=$( warp_question_ask_default "Choose the default user: $(warp_message_info [mage]) " "mage" )
     warp_message_info2 "Selected Rabbit User: $rabbit_default_user"
 
-    rabbit_default_password=$( warp_question_ask_default "Choose the default password: $(warp_message_info [guest]) " "guest" )
-    warp_message_info2 "Selected Rabbit Password: $rabbit_default_password"
-
-#   rabbit_config_file=$( warp_question_ask_default "Add the Rabbit configuration file: $(warp_message_info [./.warp/docker/config/etc/rabbitmq/]) " "./.warp/docker/config/etc/rabbitmq" )
-#   warp_message_info2 "Selected configuration file: $rabbit_config_file"
-
-
     warp_compose_sample_append_dev "$PROJECTPATH/.warp/setup/rabbit/tpl/rabbit.yml" || exit 1
+    mkdir -p "$PROJECTPATH/.warp/docker/config/rabbitmq" || exit 1
+    cp "$PROJECTPATH/.warp/setup/rabbit/config/rabbitmq/rabbitmq.conf" "$PROJECTPATH/.warp/docker/config/rabbitmq/rabbitmq.conf" || exit 1
 
-    echo "#Config Rabbit" >> $ENVIRONMENTVARIABLESFILESAMPLE
+    echo "# RabbitMQ" >> $ENVIRONMENTVARIABLESFILESAMPLE
     echo "RABBIT_VERSION=$resp_version_rabbit" >> $ENVIRONMENTVARIABLESFILESAMPLE
     echo "RABBIT_BINDED_PORT=$rabbit_binded_port"  >> $ENVIRONMENTVARIABLESFILESAMPLE
     echo "RABBITMQ_DEFAULT_USER=$rabbit_default_user" >> $ENVIRONMENTVARIABLESFILESAMPLE
-    echo "RABBITMQ_DEFAULT_PASS=$rabbit_default_password"  >> $ENVIRONMENTVARIABLESFILESAMPLE
+    echo "RABBITMQ_DEFAULT_PASS="  >> $ENVIRONMENTVARIABLESFILESAMPLE
+    echo "RABBITMQ_DEFAULT_VHOST=/" >> $ENVIRONMENTVARIABLESFILESAMPLE
 
     echo "" >> $ENVIRONMENTVARIABLESFILESAMPLE
 

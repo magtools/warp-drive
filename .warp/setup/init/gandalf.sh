@@ -550,18 +550,20 @@ if [[ ! -z $GF_RABBIT_VERSION ]]
 then
     warp_message_info "Configuring Rabbit Service"
     warp_compose_sample_append_dev "$PROJECTPATH/.warp/setup/rabbit/tpl/rabbit.yml" || exit 1
+    mkdir -p "$PROJECTPATH/.warp/docker/config/rabbitmq" || exit 1
+    cp "$PROJECTPATH/.warp/setup/rabbit/config/rabbitmq/rabbitmq.conf" "$PROJECTPATH/.warp/docker/config/rabbitmq/rabbitmq.conf" || exit 1
 
     resp_version_rabbit=$GF_RABBIT_VERSION
     rabbit_binded_port="8081"
-    rabbit_default_user="guest"
-    rabbit_default_password="guest"
+    rabbit_default_user="mage"
 
     echo ""  >> $ENVIRONMENTVARIABLESFILESAMPLE
-    echo "#Config Rabbit" >> $ENVIRONMENTVARIABLESFILESAMPLE
+    echo "# RabbitMQ" >> $ENVIRONMENTVARIABLESFILESAMPLE
     echo "RABBIT_VERSION=$resp_version_rabbit" >> $ENVIRONMENTVARIABLESFILESAMPLE
     echo "RABBIT_BINDED_PORT=$rabbit_binded_port"  >> $ENVIRONMENTVARIABLESFILESAMPLE
     echo "RABBITMQ_DEFAULT_USER=$rabbit_default_user" >> $ENVIRONMENTVARIABLESFILESAMPLE
-    echo "RABBITMQ_DEFAULT_PASS=$rabbit_default_password"  >> $ENVIRONMENTVARIABLESFILESAMPLE
+    echo "RABBITMQ_DEFAULT_PASS=" >> $ENVIRONMENTVARIABLESFILESAMPLE
+    echo "RABBITMQ_DEFAULT_VHOST=/" >> $ENVIRONMENTVARIABLESFILESAMPLE
     echo "" >> $ENVIRONMENTVARIABLESFILESAMPLE
 fi
 

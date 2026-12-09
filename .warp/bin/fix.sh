@@ -93,13 +93,26 @@ function fix_mysql()
 
 function fix_rabbitmq()
 {
-    warp_message "* Applying user (rabbitmq) and group (rabbitmq) to rabbitmq container $(warp_message_ok [ok])"
+    local _confirm="$1"
+    local _rabbit_dir="$PROJECTPATH/.warp/docker/volumes/rabbitmq"
+    local _answer=""
 
-    # add permission rabbitmq 999 (rabbitmq inside the container)
-    [ -d $PROJECTPATH/.warp/docker/volumes/rabbitmq/ ] && sudo chown -R 999:999 $PROJECTPATH/.warp/docker/volumes/rabbitmq/
+    [ -d "$_rabbit_dir" ] || { warp_message_error "RabbitMQ volume directory not found: $_rabbit_dir"; return 1; }
+    [ ! -L "$_rabbit_dir" ] || { warp_message_error "refusing to change ownership through a symbolic link: $_rabbit_dir"; return 1; }
 
-    exit 1;
+    if [ "$_confirm" != "--yes" ]; then
+        _answer=$(warp_question_ask_tty "Change ownership recursively to 999:999 for $_rabbit_dir? [y/N] ") || {
+            warp_message_error "confirmation requires a terminal; rerun with --yes only after reviewing the target"
+            return 1
+        }
+        case "$_answer" in
+            y|Y|yes|YES) ;;
+            *) warp_message_warn "RabbitMQ permission correction cancelled."; return 1 ;;
+        esac
+    fi
 
+    warp_message "* Applying RabbitMQ volume ownership $(warp_message_ok [ok])"
+    sudo chown -R 999:999 "$_rabbit_dir"
 }
 
 function fix_composer()
@@ -278,7 +291,7 @@ function fix_permissions()
         exit 1
     fi;
 
-    if [ $(warp_check_is_running) = false ]; then
+    if [ "$1" != "--rabbitmq" ] && [ "$1" != "rabbit" ] && [ $(warp_check_is_running) = false ]; then
         warp_message_error "The containers are not running"
         warp_message_error "please, first run warp start"
 
@@ -311,8 +324,8 @@ function fix_permissions()
             exit 1
       ;;
       "--rabbitmq"|"rabbit")
-            fix_rabbitmq
-            exit 1
+            fix_rabbitmq "$2"
+            return $?
       ;;
       "--owner")
             fix_owner $@
@@ -329,7 +342,7 @@ function fix_permissions()
       "--all")
             fix_php
             fix_mysql
-            fix_rabbitmq
+            fix_rabbitmq "$2" || return $?
             fix_elasticsearch
             fix_grunt
             fix_add_user

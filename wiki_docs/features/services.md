@@ -3,7 +3,7 @@
 * Nginx
 * PHP
 * MySQL
-* Rabbit
+* RabbitMQ (`warp rabbit add`, `warp rabbit health`, `warp rabbit diagnostics`)
 * MailHog
 * Elasticsearch
 * Varnish

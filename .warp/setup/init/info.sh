@@ -3,6 +3,15 @@ warp_message "* Configuring environment variable files $(warp_message_ok [ok])"
  [ ! -f $DOCKERCOMPOSEFILE ] && cp $DOCKERCOMPOSEFILESAMPLE $DOCKERCOMPOSEFILE
  [ ! -f $DOCKERIGNOREFILE ] && cp $PROJECTPATH/.warp/setup/init/.dockerignore $DOCKERIGNOREFILE
 
+# RabbitMQ samples intentionally contain no reusable password. Generate it only
+# in the project .env after the sample has been copied.
+if [ -n "$(warp_env_read_var RABBIT_VERSION)" ] && [ -z "$(warp_env_read_var RABBITMQ_DEFAULT_PASS)" ]; then
+    warp_env_file_set_var "$ENVIRONMENTVARIABLESFILE" "RABBITMQ_DEFAULT_PASS" "$(warp_env_random_dotenv_password "${STRONG_PASSWORD_LENGTH:-32}")" || exit 1
+fi
+if [ -n "$(warp_env_read_var RABBIT_VERSION)" ]; then
+    mkdir -p "$PROJECTPATH/.warp/docker/volumes/rabbitmq" || exit 1
+fi
+
 warp_init_run_or_sudo() {
     "$@" 2>/dev/null && return 0
 

@@ -110,11 +110,11 @@ fi
 if [[ ! -z $GF_RABBIT_VERSION ]]
 then
     case $GF_RABBIT_VERSION in
-        '3.7-management')
+        '4.3.8-management')
             let CHECK_GANDALF_ERRORS=$CHECK_GANDALF_ERRORS
         ;;
         *)
-            warp_message_info2 "Selected: $GF_RABBIT_VERSION, the available version is 3.7-management"
+            warp_message_info2 "Selected: $GF_RABBIT_VERSION, the available version is 4.3.8-management"
             let CHECK_GANDALF_ERRORS=$CHECK_GANDALF_ERRORS+1
         ;;
     esac
