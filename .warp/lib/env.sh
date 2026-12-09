@@ -211,9 +211,25 @@ function warp_mail_ensure_storage_dir()
 #   string
 function warp_env_random_password()
 {
-    set="abcdefghijklmonpqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789=+"
-    n=$1
-    rand=""
+    local set="abcdefghijklmonpqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789=+"
+    local n="$1"
+    local rand=""
+    local i=""
+    local char=""
+    for i in $(seq 1 "$n"); do
+        char=${set:$RANDOM % ${#set}:1}
+        rand+=$char
+    done
+    echo "$rand"
+}
+
+function warp_env_random_dotenv_password()
+{
+    local set="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    local n="$1"
+    local rand=""
+    local i=""
+    local char=""
     for i in $(seq 1 "$n"); do
         char=${set:$RANDOM % ${#set}:1}
         rand+=$char
@@ -223,9 +239,11 @@ function warp_env_random_password()
 
 function warp_env_random_name()
 {
-    set="abcdefghijklmonpqrstuvwxyz"
-    n=$1
-    rand=""
+    local set="abcdefghijklmonpqrstuvwxyz"
+    local n="$1"
+    local rand=""
+    local i=""
+    local char=""
     for i in $(seq 1 "$n"); do
         char=${set:$RANDOM % ${#set}:1}
         rand+=$char
