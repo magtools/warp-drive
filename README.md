@@ -29,6 +29,7 @@ Warp started as a tool to simplify development environments. The project is now 
 - `warp agents` for private project automation lifecycle hooks
 - `warp telemetry scan` for memory diagnostics and recommendations
 - `warp db`, `warp cache`, `warp search` for capability-first operations
+- `warp rabbit add` to opt a project into RabbitMQ; `health` and `diagnostics` for broker checks
 - `warp php --version` for runtime PHP inspection
 - `warp nginx version` for runtime Nginx inspection
 - Sandbox mode for Magento 2 developer modules
