@@ -10,7 +10,7 @@ Definir `warp audit` como comando canónico para ejecutar chequeos de calidad de
 Nota de naming:
 
 1. `warp audit` reemplaza a `warp scan` como nombre CLI.
-2. esta feature mantiene su archivo histórico `warp-scan.md`, pero el comando funcional vigente pasa a ser `warp audit`.
+2. la documentación funcional vigente es `features/warp-audit.md`.
 
 ## Alcance MVP
 
@@ -68,6 +68,12 @@ Resolución en ejecución:
 además de fallback de subcomando para versiones que cambian la sintaxis (`phpmd` / `analyze` / `check`).
 Si una versión vieja rechaza `--no-progress`, `warp audit` reintenta sin esa opción para no degradar el reporte.
 
+PHPMD usa PDepend para analizar el código. Warp no pasa `--cache` a PHPMD. Para `--pr` y los PR checks elegidos desde los menús, intenta crear un directorio temporal exclusivo dentro del contenedor y pasarlo a PHPMD como `XDG_CACHE_HOME`; las invocaciones de esa corrida pueden compartir la caché de PDepend y Warp elimina el directorio al terminar. `integrity` y las demás acciones conservan su comportamiento anterior. Warp verifica que PDepend respete el directorio y que `pdepend.yml` o `pdepend.yml.dist` no lo sobreescriba mediante una ubicación explícita ni configure otro driver. Si puede garantizar el aislamiento, muestra la ruta; si no, muestra una advertencia y ejecuta los PR checks con la caché habitual, sin modificar la configuración. La caché habitual, por ejemplo `/var/www/.cache/pdepend`, no se borra. Una interrupción forzada que impida ejecutar la limpieza puede dejar el directorio temporal en `/tmp`.
+
+Para investigar hallazgos persistentes, distinguir la sección `PHP MESS DETECTOR` de los resultados de PHPCS y PHPCompatibility, comprobar el archivo visible dentro del contenedor y comparar una ejecución con la caché habitual contra otra con una caché de PDepend aislada. Eliminar esa caché compartida afecta también a otras ejecuciones y no es necesario para hacer la comparación. Warp genera un reporte con fecha y hora en `var/static` en cada ejecución: verificar que se consulte el reporte recién indicado por el comando.
+
+En directorios que contienen módulos o temas reconocidos, Warp divide el análisis PHPMD por módulo o tema. Si un análisis de directorio falla y puede identificar archivos reportados bajo `/var/www/html`, los vuelve a analizar individualmente. Solo descarta los hallazgos originales si todas las revalidaciones identificadas terminan correctamente; si no, conserva la salida original. El análisis de un archivo aislado puede tener un contexto diferente al del directorio, por lo que esta comparación no demuestra por sí sola que un hallazgo sea obsoleto.
+
 ## Base de extensión para otros frameworks
 
 El comando incluye detección de framework:
@@ -108,7 +114,7 @@ No se busca portar literalmente ese script a Warp, sino integrar estas capacidad
 
 ### Restricción operativa
 
-Estas dos acciones se ejecutan dentro del contenedor PHP, igual que `phpcs` y `phpmd`.
+`phpcompat` y `phpstan` requieren el contenedor PHP. `phpcs`, `phpcbf` y `phpmd` usan el contenedor cuando hay Compose u override y pueden usar PHP del host si no existe el archivo Compose; los PR checks requieren contenedor por su dependencia de `phpcompat`. `risky` busca archivos desde el host.
 
 Por lo tanto:
 
@@ -179,8 +185,6 @@ Si falta el standard, el mensaje debe sugerir:
 ./warp composer exec -- phpcs -i
 ```
 
-#### 2. `warp audit phpstan`
-
 #### 3. `warp audit risky`
 
 Realiza una auditoría rápida de primitives riesgosas sobre una ruta puntual.
@@ -189,9 +193,11 @@ Comportamiento esperado:
 
 1. Busca patrones como `eval(`, `base64_decode(`, `system(`, `shell_exec(`, `passthru(`, `assert(`, `proc_open(`, `preg_replace(.../e)`, `create_function(`, `hash_equals(md5(` y uso directo de superglobals sensibles.
 2. Limita el análisis a archivos PHP-like (`php`, `phtml`, `phar`, `inc`).
-3. Ignora líneas que son comentario puro para evitar ruido obvio.
+3. Ignora líneas que son comentario puro y líneas con `audit:ignore` dentro de un comentario `//`.
 4. Genera reporte en `var/static`.
 5. Soporta ejecución por path puntual igual que `phpcs` o `phpmd`.
+
+#### 2. `warp audit phpstan`
 
 Ejecuta análisis estático con PHPStan.
 
@@ -322,8 +328,9 @@ Menú principal actual:
 3. `phpcbf`
 4. `phpmd`
 5. `phpcompat`
-6. `phpstan`
-7. `test PR`
+6. `risky`
+7. `phpstan`
+8. `test PR`
 
 Menú por path actual:
 
@@ -332,15 +339,16 @@ Menú por path actual:
 3. `phpcbf`
 4. `phpmd`
 5. `phpcompat`
-6. `phpstan`
-7. `test PR`
+6. `risky`
+7. `phpstan`
+8. `test PR`
 
 Reglas importantes:
 
 1. `pr` abre un menú de scope con `cancel`, `custom path`, `default` y vendors de `app/code` / `app/design`
 2. `--pr` conserva la ejecución directa sobre el default del proyecto
 3. `pr` e `integrity` ya incorporan `phpcompat` dentro de su scope correspondiente
-4. `pr` e `integrity` no incorporan `phpstan` implícitamente en esta etapa
+4. `pr` no incorpora `phpstan`; `integrity` sí lo ejecuta con nivel 1 sobre `app/code`
 
 Motivo:
 
@@ -369,7 +377,7 @@ Esto permite:
 1. No volver `warp audit` dependiente siempre de PHPMD.
 2. No sobrescribir `phpstan.neon.dist` si el proyecto ya lo define.
 3. No hardcodear configuración de PHPStan en varias capas a la vez.
-4. No mezclar `phpcompat` o `phpstan` dentro de `pr` sin un contrato nuevo explícito.
+4. Mantener explícito el alcance de `phpcompat` dentro de `pr` y ejecutar `phpstan` como acción separada, salvo en `integrity`.
 5. No ejecutar `phpcompat` ni `phpstan` fuera del contenedor dentro de `warp audit`.
 
 Comportamiento de `--path`:
@@ -397,5 +405,6 @@ Con esta extensión, `warp audit` gana tres chequeos nuevos de valor real:
 
 1. `phpcompat` para compatibilidad de versión de PHP
 2. `phpstan` para análisis estático y bugs probables
+3. `risky` para detectar patrones de código potencialmente riesgosos
 
-sin modificar el alcance actual de `pr`, sin sobrescribir configuración del proyecto y manteniendo el mismo modelo de ejecución dentro del contenedor PHP.
+sin sobrescribir configuración existente del proyecto; `phpcompat` forma parte de `pr` y `phpstan` forma parte de `integrity`.

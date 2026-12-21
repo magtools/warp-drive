@@ -231,10 +231,15 @@ audit_require_container_runtime() {
 
 audit_run_php_bin() {
     local _bin="$1"
+    local _cache_home=""
     shift
 
+    if [ "$_bin" = "$AUDIT_PHPMD_BIN" ] && [ -n "${AUDIT_PR_CACHE_HOME:-}" ]; then
+        _cache_home="$AUDIT_PR_CACHE_HOME"
+    fi
+
     if [ -n "$AUDIT_PHP_CONTAINER" ]; then
-        docker exec -i "$AUDIT_PHP_CONTAINER" bash -lc 'cd /var/www/html && php "$@"' bash "$_bin" "$@"
+        docker exec -i "$AUDIT_PHP_CONTAINER" bash -lc 'cd /var/www/html && if [ -n "$1" ]; then export XDG_CACHE_HOME="$1"; fi; shift; php "$@"' bash "$_cache_home" "$_bin" "$@"
         return $?
     fi
 
@@ -248,8 +253,59 @@ audit_run_php_bin() {
 
     audit_compose_running_required_if_present || return 1
 
-    docker-compose -f "$DOCKERCOMPOSEFILE" exec -T php bash -lc 'cd /var/www/html && php "$@"' bash "$_bin" "$@"
+    docker-compose -f "$DOCKERCOMPOSEFILE" exec -T php bash -lc 'cd /var/www/html && if [ -n "$1" ]; then export XDG_CACHE_HOME="$1"; fi; shift; php "$@"' bash "$_cache_home" "$_bin" "$@"
 }
+
+# Run PR checks with a private container-side PDepend cache. The subshell owns
+# its cleanup trap, and the supplied function retains the selected scope.
+audit_run_pr_isolated() (
+    local AUDIT_PR_CACHE_HOME
+    local _cache_cleanup
+    local _status
+    audit_require_container_runtime || return 1
+    AUDIT_PR_CACHE_HOME=$(audit_run_php_runtime mktemp -d /tmp/warp-audit-pdepend.XXXXXXXX) || {
+        warp_message_warn "could not create isolated PDepend cache; running PR checks with the usual cache"
+        "$@"
+        return $?
+    }
+    case "$AUDIT_PR_CACHE_HOME" in
+        /tmp/warp-audit-pdepend.*) ;;
+        *) warp_message_warn "invalid isolated PDepend cache path; running PR checks with the usual cache"; unset AUDIT_PR_CACHE_HOME; "$@"; return $? ;;
+    esac
+    _cache_cleanup="$AUDIT_PR_CACHE_HOME"
+    trap 'audit_run_php_runtime rm -rf -- "$_cache_cleanup" >/dev/null 2>&1 || warp_message_warn "could not remove isolated PDepend cache: $_cache_cleanup"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+
+    if ! audit_run_php_runtime env "XDG_CACHE_HOME=$AUDIT_PR_CACHE_HOME" php -r '
+        require "vendor/autoload.php";
+        if (!class_exists("PDepend\\Util\\FileUtil") ||
+            \PDepend\Util\FileUtil::getDefaultCacheDir() !== getenv("XDG_CACHE_HOME")) {
+            fwrite(STDERR, "PDepend does not support the isolated cache directory\n"); exit(1);
+        }
+        foreach (["pdepend.yml", "pdepend.yml.dist"] as $file) {
+            if (!is_file($file)) continue;
+            try { $config = \Symfony\Component\Yaml\Yaml::parseFile($file); }
+            catch (\Throwable $e) { fwrite(STDERR, "Cannot inspect $file: " . $e->getMessage() . "\n"); exit(1); }
+            if (isset($config["pdepend"]["cache"]["location"])) {
+                fwrite(STDERR, "$file sets a PDepend cache location; isolation cannot be guaranteed\n"); exit(1);
+            }
+            if (isset($config["pdepend"]["cache"]["driver"]) && $config["pdepend"]["cache"]["driver"] !== "file") {
+                fwrite(STDERR, "$file does not use the PDepend file cache\n"); exit(1);
+            }
+            break;
+        }
+    '; then
+        warp_message_warn "cannot isolate PDepend cache; running PR checks with the usual cache"
+        unset AUDIT_PR_CACHE_HOME
+        "$@"
+        return $?
+    fi
+    warp_message_info "PHPMD PDepend cache isolated for PR checks: $AUDIT_PR_CACHE_HOME"
+    "$@"
+    _status=$?
+    return "$_status"
+)
 
 audit_run_php_runtime() {
     shift 0
@@ -1265,11 +1321,11 @@ audit_run_testpr_scope_menu() {
 
     case "$AUDIT_TESTPR_SCOPE_MODE" in
         default)
-            audit_run_pr
+            audit_run_pr_isolated audit_run_pr
             return $?
             ;;
         path)
-            audit_run_testpr_on_path "$AUDIT_SELECTED_PATH"
+            audit_run_pr_isolated audit_run_testpr_on_path "$AUDIT_SELECTED_PATH"
             return $?
             ;;
         *)
@@ -1315,11 +1371,11 @@ audit_run_selected_action() {
             ;;
         "test PR")
             if [ -n "$_path" ]; then
-                audit_run_testpr_on_path "$_path"
+                audit_run_pr_isolated audit_run_testpr_on_path "$_path"
                 return $?
             fi
 
-            audit_run_pr
+            audit_run_pr_isolated audit_run_pr
             return $?
             ;;
         *)
@@ -1532,7 +1588,7 @@ audit_command()
         --pr)
             shift
             [ "$#" -eq 0 ] || { warp_message_error "pr/--pr does not accept extra arguments"; return 1; }
-            audit_run_pr
+            audit_run_pr_isolated audit_run_pr
             return $?
             ;;
         pr)
